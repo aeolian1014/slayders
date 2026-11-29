@@ -428,6 +428,24 @@ function updateProfileRing(freeLeft, freeLimit, balance, price) {
   if (statBal)   statBal.textContent   = balance ?? 0;
   if (statPrice) statPrice.textContent = price ?? 100;
 
+  // Referral stats in profile
+  const ref = state.me?.referral;
+  const refCreditsBadge = document.getElementById('ref-credits-count');
+  const refInvitedCount = document.getElementById('ref-invited-count');
+  const refNextInfo     = document.getElementById('ref-next-info');
+  const refProgressFill = document.getElementById('ref-progress-fill');
+
+  if (ref) {
+    if (refCreditsBadge) refCreditsBadge.textContent = ref.credits ?? 0;
+    if (refInvitedCount) refInvitedCount.textContent = ref.count ?? 0;
+    if (refNextInfo) refNextInfo.textContent = `Yana ${ref.nextIn ?? 5} ta qoldi`;
+    if (refProgressFill) {
+      const step = (ref.count || 0) % 5;
+      const pct = (step / 5) * 100;
+      refProgressFill.style.width = `${pct}%`;
+    }
+  }
+
   // Inject SVG gradient def if missing
   injectRingGradient();
 }
@@ -1310,6 +1328,42 @@ $fileInput.addEventListener('change', () => {
   hideAttachHint();
   addFiles([...$fileInput.files]);
   $fileInput.value = '';
+});
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   REFERRAL ACTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+const $refShareBtn = document.getElementById('ref-share-btn');
+const $refCopyBtn  = document.getElementById('ref-copy-btn');
+
+$refShareBtn?.addEventListener('click', () => {
+  haptic('light');
+  const link = state.me?.referral?.link || 'https://t.me/sldrsbot';
+  const shareText = encodeURIComponent("Talabalik ishlarini (prezentatsiya, referat, mustaqil ish, esse va b.) sun'iy intellekt orqali tayyorlash uchun ajoyib bot:");
+  const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${shareText}`;
+  if (window.Telegram?.WebApp?.openTelegramLink) {
+    window.Telegram.WebApp.openTelegramLink(shareUrl);
+  } else {
+    window.open(shareUrl, '_blank');
+  }
+});
+
+$refCopyBtn?.addEventListener('click', async () => {
+  haptic('light');
+  const link = state.me?.referral?.link || 'https://t.me/sldrsbot';
+  try {
+    await navigator.clipboard.writeText(link);
+    showBanner("Referral havolasi nusxalandi!", 'success', 2500);
+  } catch {
+    const inp = document.createElement('input');
+    inp.value = link;
+    document.body.appendChild(inp);
+    inp.select();
+    document.execCommand('copy');
+    inp.remove();
+    showBanner("Referral havolasi nusxalandi!", 'success', 2500);
+  }
 });
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
