@@ -326,6 +326,21 @@ const $filesSkeleton  = document.getElementById('files-skeleton');
 const $attachBtn      = document.getElementById('attach-btn');
 const $fileInput      = document.getElementById('file-input');
 const $attachChips    = document.getElementById('attach-chips');
+const $attachNotice   = document.getElementById('attach-notice');
+const $attachNoticeClose = document.getElementById('attach-notice-close');
+const $attachPointer  = document.getElementById('attach-pointer');
+
+function showAttachHint() {
+  if ($attachNotice) $attachNotice.classList.remove('hidden');
+  if ($attachBtn) $attachBtn.classList.add('highlight');
+  if ($attachPointer) $attachPointer.classList.remove('hidden');
+}
+
+function hideAttachHint() {
+  if ($attachNotice) $attachNotice.classList.add('hidden');
+  if ($attachBtn) $attachBtn.classList.remove('highlight');
+  if ($attachPointer) $attachPointer.classList.add('hidden');
+}
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    VIEWPORT STABLE HEIGHT (keyboard-safe layout)
@@ -504,7 +519,8 @@ function switchTab(tab, { silent = false } = {}) {
 
   // Tab-specific refresh
   if (tab === 'files') renderFilesList();
-  if (tab === 'chat')  { scrollToBottom(false); showChips(); }
+  if (tab === 'chat')  { scrollToBottom(false); showChips(); showAttachHint(); }
+  else { hideAttachHint(); }
   if (tab === 'profile') updateProfileRing(
     state.me?.freeLeft, state.me?.freeLimit,
     state.me?.balance,  state.me?.price
@@ -579,6 +595,7 @@ function buildServiceGrid() {
     btn.addEventListener('click', () => {
       haptic('medium');
       switchTab('chat');
+      showAttachHint();
       state.pendingService = svc.key; // sent with the student's first real message; nothing is sent (or charged) by the tap itself
       // Small delay so the tab animation completes
       setTimeout(() => {
@@ -1190,6 +1207,7 @@ $input.addEventListener('keydown', e => {
 $sendBtn.addEventListener('click', () => { haptic('medium'); handleSend(); });
 
 function handleSend() {
+  hideAttachHint();
   const text = $input.value.trim();
   const pend = state.pendingAttachments;
   if (pend.some(a => !a.id)) { showBanner('Fayllar yuklanmoqda, biroz kuting.', 'info', 2500); return; }
@@ -1280,8 +1298,19 @@ function addFiles(files) {
   renderAttachChips();
 }
 
-$attachBtn.addEventListener('click', () => { haptic('light'); $fileInput.click(); });
-$fileInput.addEventListener('change', () => { addFiles([...$fileInput.files]); $fileInput.value = ''; });
+$attachBtn.addEventListener('click', () => {
+  hideAttachHint();
+  haptic('light');
+  $fileInput.click();
+});
+$attachNoticeClose?.addEventListener('click', () => {
+  hideAttachHint();
+});
+$fileInput.addEventListener('change', () => {
+  hideAttachHint();
+  addFiles([...$fileInput.files]);
+  $fileInput.value = '';
+});
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    TOP-UP (same rules/messages as the chat: 10 min reservation, own amount min 3000 ending 000)
