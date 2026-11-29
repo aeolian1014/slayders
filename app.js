@@ -86,13 +86,15 @@ const PLAN_FIELD_LABELS = {
   title:       'Sarlavha',
   topic:       'Mavzu',
   subject:     'Fan',
-  institution: 'Muassasa',
-  author:      'Muallif',
+  institution: 'Universitet',
+  faculty:     'Fakultet',
+  author:      'Bajaruvchi',
+  teacher:     'Qabul qiluvchi',
   group:       'Guruh',
   size:        'Hajm',
   language:    'Til',
   style:       'Uslub',
-  details:     "Qo'shimcha",
+  details:     'Reja',
 };
 
 const JOB_STATUS_LABELS = {
@@ -581,7 +583,7 @@ function buildServiceGrid() {
       // Small delay so the tab animation completes
       setTimeout(() => {
         $msgs.querySelector('.empty-state')?.remove();
-        $msgs.appendChild(renderBubble('assistant', `${svc.label} tayyorlaymiz. Mavzu, fan va hajmini yozing (masalan: «Iqtisodiyot, Raqamli iqtisodiyot, 15 slayd»).`, new Date().toISOString()));
+        $msgs.appendChild(renderBubble('assistant', `${svc.label} tayyorlaymiz. Qaysi mavzuda bo‘lsin? Mavzuni yozing:`, new Date().toISOString()));
         scrollToBottom();
         $input.focus();
       }, 120);
@@ -666,13 +668,16 @@ function renderPlanCard(plan, disabled = false) {
   const kindKey = (state.me?.aliases || {})[json.kind] || json.kind;
   const ladder = ladders[kindKey]; // { ordinary: {unit, sizes}, premium?: {...} } or undefined
   const balance = state.me?.balance ?? 0;
+  const usedFree = (state.me?.usedFreeKinds || []).includes(kindKey);
+  const isFreeKind = !usedFree;
+
   const sizeBtn = (tier, size, price, unit) => {
     const b = document.createElement('button');
-    b.className = 'btn btn-primary plan-size-btn' + (balance < price ? ' plan-size-low' : '');
+    const free = !!state.me?.isAdmin || isFreeKind;
+    b.className = 'btn btn-primary plan-size-btn' + (!free && balance < price ? ' plan-size-low' : '');
     const single = !unit; // krossvord, SWOT, T-chizma: one size, only the price matters
-    const free = !!state.me?.isAdmin; // admins are not charged
-    if (free) b.classList.remove('plan-size-low');
-    b.innerHTML = `<span>${single ? 'Boshlash' : size + ' ' + unit}</span><span class="plan-size-price">${free ? 'bepul (admin)' : som(price) + " so'm"}</span>`;
+    const labelPrice = state.me?.isAdmin ? 'bepul (admin)' : isFreeKind ? '1-marta bepul' : som(price) + " so'm";
+    b.innerHTML = `<span>${single ? 'Boshlash' : size + ' ' + unit}</span><span class="plan-size-price">${labelPrice}</span>`;
     b.disabled = disabled;
     b.addEventListener('click', () => { haptic('medium'); startPlan(plan.id, card, tier, size); });
     return b;
@@ -680,7 +685,8 @@ function renderPlanCard(plan, disabled = false) {
 
   const startBtn = document.createElement('button');
   startBtn.className = 'btn btn-primary';
-  startBtn.innerHTML = icon('arrow-right', 16) + ' Boshlash';
+  const startFree = !!state.me?.isAdmin || isFreeKind;
+  startBtn.innerHTML = icon('arrow-right', 16) + (startFree ? ' Boshlash (1-marta bepul)' : ' Boshlash');
   startBtn.disabled = disabled;
   startBtn.addEventListener('click', () => {
     haptic('medium');
@@ -1155,12 +1161,15 @@ function startPollingJob(jobId) {
       delete state.runningJobs[jobId];
       hapticNotif('success');
       showBanner('Fayl tayyor! Yuklab olishingiz mumkin.', 'info', 6000);
+      apiFetch('/api/me').then(res => { if (res.ok && res.data) state.me = res.data; });
       // Also refresh files tab
       renderFilesList();
     } else if (data.status === 'failed') {
       clearInterval(handle);
       delete state.runningJobs[jobId];
       hapticNotif('error');
+      showBanner('Fayl tayyorlashda xatolik yuz berdi. Tekin imkoniyatingiz saqlab qolindi — qayta urinib ko‘ring.', 'error', 7000);
+      apiFetch('/api/me').then(res => { if (res.ok && res.data) state.me = res.data; });
     }
   }, 5000);
 
