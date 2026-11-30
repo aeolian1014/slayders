@@ -221,11 +221,18 @@ function authHeaders(extra = {}) {
 // address changes on every restart, so the current one comes from ?api= or the repo's api.json.
 const ON_PAGES = location.hostname.endsWith('github.io');
 const API_JSON = 'https://api.github.com/repos/aeolian1014/slayders/contents/api.json';
+const DEFAULT_API = 'https://slayders-server.onrender.com';
 function cleanApi(u) {
-  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith('.trycloudflare.com') ? x.origin : ''; }
-  catch { return ''; }
+  try {
+    const x = new URL(u);
+    if (x.protocol !== 'https:') return '';
+    if (x.hostname.endsWith('.trycloudflare.com') || x.hostname.endsWith('.onrender.com') || x.hostname === 'slayders-server.onrender.com') {
+      return x.origin;
+    }
+    return '';
+  } catch { return ''; }
 }
-let API = ON_PAGES ? cleanApi(new URLSearchParams(location.search).get('api')) : '';
+let API = cleanApi(new URLSearchParams(location.search).get('api')) || DEFAULT_API;
 async function refreshApi() {
   if (!ON_PAGES) return false;
   try {
@@ -512,6 +519,7 @@ const tgWebApp = window.Telegram?.WebApp;
 function switchTab(tab, { silent = false } = {}) {
   if (state.activeTab === tab && !silent) return;
   state.activeTab = tab;
+  if (tab !== 'chat') showTemplatePicker(false);
 
   // Update tabs
   $tabBtns.forEach(btn => {
@@ -590,6 +598,192 @@ function showExamples(svc) {
   document.body.appendChild(box);
 }
 
+// ── Presentation Template Picker (Optional Carousel & Preview Modal) ──
+const SLIDE_TEMPLATES = [
+  {
+    id: 'auto',
+    name: '✨ AI Avto',
+    badge: 'Tavsiya',
+    isAi: true,
+    desc: 'Mavzuingiz mazmuniga qarab sun\'iy intellekt eng mos ranglar, shriftlar va vizual bloklarni avtomatik tanlaydi. Har qanday mavzuga 100% mos keladi.',
+    tags: ['Barcha fanlar', 'Avtomatik moslashuv', 'Optimal tanlov']
+  },
+  {
+    id: 'biznes',
+    name: 'Biznes & Moliya',
+    badge: 'Rasmiy',
+    img: 'ex-prezentatsiya-3.jpg',
+    desc: 'To\'q ko\'k, toza kulrang va oltin aksentlar. Jadvallar, moliyaviy hisobotlar va biznes loyihalar uchun qat\'iy, jiddiy va professional uslub.',
+    tags: ['Iqtisodiyot', 'Menejment', 'Bank ishi', 'Biznes reja']
+  },
+  {
+    id: 'neon',
+    name: 'Zamonaviy Neon',
+    badge: 'Trend',
+    img: 'ex-prezentatsiya-1.jpg',
+    desc: 'Chuqur qora fon, yorqin kiber va neon ko\'k ranglar. Taqdimotni tomoshabinlar yodida qoladigan darajada zamonaviy va jonli qiladi.',
+    tags: ['IT & Dasturlash', 'Startaplar', 'Kiberxavfsizlik', 'Sun\'iy intellekt']
+  },
+  {
+    id: 'editorial',
+    name: 'Editorial Elegance',
+    badge: 'Zamonaviy',
+    img: 'ex-prezentatsiya-2.jpg',
+    desc: 'Jurnal va xalqaro maqolalar uslubidagi nafis dizayn. Katta o\'qilishi oson sarlavhalar va qulay estetik matn bloklari.',
+    tags: ['Adabiyot', 'Falsafa', 'Tarix', 'Ijtimoiy fanlar']
+  },
+  {
+    id: 'blueprint',
+    name: 'Blueprint & Texnika',
+    badge: 'Aniq',
+    img: 'ex-prezentatsiya-4.jpg',
+    desc: 'Muhandislik chizmalari va gridlar uslubi. Sxemalar, texnik parametrlar va aniq hisob-kitoblarni taqdim etish uchun mukammal.',
+    tags: ['Muhandislik', 'Qurilish', 'Fizika', 'Mexanika']
+  },
+  {
+    id: 'minimal',
+    name: 'Oq Minimalizm',
+    badge: 'Klassik',
+    img: 'ex-prezentatsiya-5.jpg',
+    desc: 'Oq fon, yuqori sifatli tipografika, ortiqcha bezaklarsiz toza va oson qabul qilinadigan qat\'iy akademik format.',
+    tags: ['Diplom ishi', 'Dissertatsiya', 'Ilmiy konferensiya']
+  },
+  {
+    id: 'infografik',
+    name: 'Icon & Infografika',
+    badge: 'Interaktiv',
+    img: 'ex-prezentatsiya-6.jpg',
+    desc: 'Belgilar, kartochkalar, statistik raqamlar va infografik elementlar orqali murakkab mavzularni oson tushuntiruvchi uslub.',
+    tags: ['Marketing', 'Statistika', 'Sotsiologiya', 'Taqdimotlar']
+  },
+];
+
+function openTemplateModal(t) {
+  const $modal = document.getElementById('template-modal');
+  if (!$modal) return;
+  haptic('medium');
+
+  document.getElementById('tmpl-modal-title').textContent = t.name;
+  document.getElementById('tmpl-modal-badge').textContent = t.badge;
+  document.getElementById('tmpl-modal-desc').textContent = t.desc;
+
+  const $imgWrap = document.getElementById('tmpl-modal-img-wrap');
+  if (t.isAi) {
+    $imgWrap.innerHTML = `
+      <div class="template-modal-ai-box">
+        <span class="ai-icon">✨</span>
+        <h4 style="font-size:17px;font-weight:700;">Sun'iy intellekt avto-tanlovi</h4>
+        <p style="font-size:12px;opacity:0.85;max-width:260px;">Mavzuingiz kiritilishi bilan bot unga eng munosib dizayn uslubini avtomatik tanlab beradi.</p>
+      </div>`;
+  } else {
+    $imgWrap.innerHTML = `<img src="${t.img}" alt="${t.name} namunasi" loading="lazy">`;
+  }
+
+  const $tags = document.getElementById('tmpl-modal-tags');
+  $tags.innerHTML = (t.tags || []).map(tag => `<span class="template-modal-tag">${esc(tag)}</span>`).join('');
+
+  const $selectBtn = document.getElementById('tmpl-modal-select');
+  $selectBtn.onclick = () => {
+    state.selectedTemplate = t.id;
+    haptic('medium');
+    closeTemplateModal();
+    const $track = document.getElementById('template-scroll');
+    const $badge = document.getElementById('template-active-badge');
+    if ($track) {
+      $track.querySelectorAll('.template-card').forEach(c => {
+        const active = c.getAttribute('data-id') === t.id;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-checked', String(active));
+      });
+    }
+    if ($badge) $badge.textContent = t.name;
+    $input?.focus();
+  };
+
+  $modal.classList.remove('hidden');
+}
+
+function closeTemplateModal() {
+  const $modal = document.getElementById('template-modal');
+  if ($modal) $modal.classList.add('hidden');
+}
+
+function renderTemplateCarousel() {
+  const $track = document.getElementById('template-scroll');
+  const $badge = document.getElementById('template-active-badge');
+  if (!$track) return;
+
+  if (!state.selectedTemplate) state.selectedTemplate = 'auto';
+
+  $track.innerHTML = SLIDE_TEMPLATES.map(t => {
+    const isActive = t.id === state.selectedTemplate;
+    const preview = t.isAi
+      ? `<div class="template-card-ai-preview"><span class="template-ai-icon">✨</span><span class="template-ai-sub">Avtomatik</span></div>`
+      : `<img src="${t.img}" alt="${t.name}" loading="lazy">`;
+    return `
+      <div class="template-card ${isActive ? 'active' : ''}" data-id="${t.id}" role="radio" aria-checked="${isActive}">
+        <div class="template-card-preview">
+          ${preview}
+          <span class="template-card-badge">${t.badge}</span>
+          <span class="template-card-check">✓</span>
+          <button class="template-card-eye-btn" type="button" data-view-id="${t.id}" aria-label="${t.name} namunasi">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+        <div class="template-card-info">
+          <span class="template-card-name">${t.name}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Wire events
+  $track.querySelectorAll('.template-card').forEach(card => {
+    const id = card.getAttribute('data-id');
+    const t = SLIDE_TEMPLATES.find(x => x.id === id);
+
+    // Clicking the circular eye button opens detail modal
+    const viewBtn = card.querySelector('.template-card-eye-btn');
+    if (viewBtn) {
+      viewBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (t) openTemplateModal(t);
+      });
+    }
+
+    // Clicking anywhere on card selects it
+    card.addEventListener('click', () => {
+      state.selectedTemplate = id;
+      haptic('light');
+      $track.querySelectorAll('.template-card').forEach(c => {
+        const active = c.getAttribute('data-id') === id;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-checked', String(active));
+      });
+      if ($badge && t) $badge.textContent = t.name;
+    });
+  });
+
+  // Modal close handlers (idempotent)
+  document.getElementById('tmpl-modal-close')?.addEventListener('click', closeTemplateModal);
+  document.getElementById('tmpl-modal-backdrop')?.addEventListener('click', closeTemplateModal);
+}
+
+function showTemplatePicker(show) {
+  const $el = document.getElementById('template-carousel');
+  if ($el) {
+    if (show) {
+      $el.classList.remove('hidden');
+      renderTemplateCarousel();
+    } else {
+      $el.classList.add('hidden');
+    }
+  }
+}
+
 function buildServiceGrid() {
   $serviceGrid.innerHTML = '';
   SERVICES.forEach((svc, i) => {
@@ -614,6 +808,7 @@ function buildServiceGrid() {
       haptic('medium');
       switchTab('chat');
       showAttachHint();
+      showTemplatePicker(svc.key === 'prezentatsiya');
       state.pendingService = svc.key; // sent with the student's first real message; nothing is sent (or charged) by the tap itself
       // Small delay so the tab animation completes
       setTimeout(() => {
@@ -927,21 +1122,61 @@ async function loadMe() {
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   LOAD /api/history
+   7-DAY ROLLING HISTORY & IN-PLACE TIMELINE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
-async function loadHistory() {
-  const { ok, data } = await apiFetch('/api/history');
-  if (!ok || !data) return;
+const RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days rolling retention
 
-  const { messages, plan, jobs } = data;
-  state.messages = messages || [];
-  state.plan     = plan || null;
-  state.jobs     = jobs || [];
+function getStorageKey() {
+  const devId = getDevUserId();
+  const initId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+  const uid = devId || initId || state.me?.id || 'guest';
+  return 'slayders_history_v2_' + uid;
+}
 
+function saveLocalHistory(messages, jobs, plan) {
+  try {
+    const key = getStorageKey();
+    const cutoff = Date.now() - RETENTION_MS;
+    // Rolling 7-day retention filter: older than 7 days gets pruned day-by-day
+    const validMsgs = (messages || []).filter(m => !m.created_at || new Date(m.created_at).getTime() >= cutoff);
+    const validJobs = (jobs || []).filter(j => !j.created_at || new Date(j.created_at).getTime() >= cutoff);
+    localStorage.setItem(key, JSON.stringify({
+      messages: validMsgs,
+      jobs: validJobs,
+      plan: plan || null,
+      savedAt: Date.now()
+    }));
+  } catch { /* storage quota or private mode */ }
+}
+
+function loadLocalHistory() {
+  try {
+    const key = getStorageKey();
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const cutoff = Date.now() - RETENTION_MS;
+    parsed.messages = (parsed.messages || []).filter(m => !m.created_at || new Date(m.created_at).getTime() >= cutoff);
+    parsed.jobs = (parsed.jobs || []).filter(j => !j.created_at || new Date(j.created_at).getTime() >= cutoff);
+    return parsed;
+  } catch { return null; }
+}
+
+function renderTimeline(messages, jobs, plan) {
   $msgs.innerHTML = '';
 
-  if (!messages || messages.length === 0) {
+  // Combine messages and files into an in-place chronological timeline
+  const feed = [];
+  for (const m of (messages || [])) {
+    feed.push({ type: 'message', data: m, time: new Date(m.created_at || 0).getTime() });
+  }
+  for (const j of (jobs || [])) {
+    feed.push({ type: 'job', data: j, time: new Date(j.created_at || 0).getTime() });
+  }
+  feed.sort((a, b) => a.time - b.time);
+
+  if (feed.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.innerHTML =
@@ -954,8 +1189,17 @@ async function loadHistory() {
     empty.querySelectorAll('.chip').forEach(bindChip);
     $msgs.appendChild(empty);
   } else {
-    for (const msg of messages) {
-      $msgs.appendChild(renderBubble(msg.role, msg.text, msg.created_at, msg.attachments));
+    for (const item of feed) {
+      if (item.type === 'message') {
+        const msg = item.data;
+        $msgs.appendChild(renderBubble(msg.role, msg.text, msg.created_at, msg.attachments));
+      } else if (item.type === 'job') {
+        const job = item.data;
+        $msgs.appendChild(renderJobCard(job));
+        if (job.status === 'queued' || job.status === 'running') {
+          startPollingJob(job.id);
+        }
+      }
     }
     showChips();
   }
@@ -965,14 +1209,32 @@ async function loadHistory() {
     state.plan = plan;
   }
 
-  for (const job of jobs) {
-    $msgs.appendChild(renderJobCard(job));
-    if (job.status === 'queued' || job.status === 'running') {
-      startPollingJob(job.id);
-    }
+  scrollToBottom(false);
+}
+
+async function loadHistory() {
+  // 1. Immediately show cached history so it's always there when returning
+  const cached = loadLocalHistory();
+  if (cached && ((cached.messages && cached.messages.length) || (cached.jobs && cached.jobs.length))) {
+    state.messages = cached.messages || [];
+    state.jobs     = cached.jobs || [];
+    state.plan     = cached.plan || null;
+    renderTimeline(state.messages, state.jobs, state.plan);
+    renderFilesList();
   }
 
-  scrollToBottom(false);
+  // 2. Fetch fresh 7-day history from server
+  const { ok, data } = await apiFetch('/api/history');
+  if (!ok || !data) return;
+
+  const { messages, plan, jobs } = data;
+  state.messages = messages || [];
+  state.plan     = plan || null;
+  state.jobs     = jobs || [];
+
+  saveLocalHistory(state.messages, state.jobs, state.plan);
+  renderTimeline(state.messages, state.jobs, state.plan);
+  renderFilesList();
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1069,7 +1331,8 @@ async function sendMessage(text, atts = []) {
 
   // Optimistic user bubble
   $msgs.querySelector('.empty-state')?.remove();
-  const userBubble = renderBubble('user', text, new Date().toISOString(), atts);
+  const userTime = new Date().toISOString();
+  const userBubble = renderBubble('user', text, userTime, atts);
   $msgs.appendChild(userBubble);
   scrollToBottom();
   showTyping();
@@ -1095,14 +1358,18 @@ async function sendMessage(text, atts = []) {
       updateQuota(data.freeLeft, state.me?.freeLimit, data.balance, state.me?.price);
       if (data.me) state.me = { ...state.me, ...data.me };
 
+      state.messages.push({ role: 'user', text, created_at: userTime, attachments: atts });
       if (data.reply) {
-        $msgs.appendChild(renderBubble('assistant', data.reply, new Date().toISOString()));
+        const replyTime = new Date().toISOString();
+        state.messages.push({ role: 'assistant', text: data.reply, created_at: replyTime });
+        $msgs.appendChild(renderBubble('assistant', data.reply, replyTime));
       }
       if (data.plan) {
         state.plan = data.plan;
         document.querySelectorAll('.plan-card').forEach(el => el.remove());
         $msgs.appendChild(renderPlanCard(data.plan, false));
       }
+      saveLocalHistory(state.messages, state.jobs, state.plan);
       scrollToBottom();
       showChips();
     }
@@ -1166,6 +1433,7 @@ async function startPlan(planId, cardEl, tier = 'ordinary', size) {
   }
   const job = data.job;
   state.jobs.push(job);
+  saveLocalHistory(state.messages, state.jobs, state.plan);
   const jobCard = renderJobCard(job);
   cardEl?.replaceWith(jobCard);
   showBanner('Fayl tayyorlanmoqda! Biroz kuting…', 'info', 4000);
@@ -1188,12 +1456,14 @@ function startPollingJob(jobId) {
     const idx = state.jobs.findIndex(j => j.id === jobId);
     if (idx !== -1) state.jobs[idx] = { ...state.jobs[idx], ...data };
     else state.jobs.push(data);
+    saveLocalHistory(state.messages, state.jobs, state.plan);
 
     updateJobCard({ ...data, download: data.download || null });
 
     if (data.status === 'done') {
       clearInterval(handle);
       delete state.runningJobs[jobId];
+      saveLocalHistory(state.messages, state.jobs, state.plan);
       hapticNotif('success');
       showBanner('Fayl tayyor! Yuklab olishingiz mumkin.', 'info', 6000);
       apiFetch('/api/me').then(res => { if (res.ok && res.data) state.me = res.data; });
