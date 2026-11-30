@@ -221,18 +221,11 @@ function authHeaders(extra = {}) {
 // address changes on every restart, so the current one comes from ?api= or the repo's api.json.
 const ON_PAGES = location.hostname.endsWith('github.io');
 const API_JSON = 'https://api.github.com/repos/aeolian1014/slayders/contents/api.json';
-const DEFAULT_API = 'https://slayders-server.onrender.com';
 function cleanApi(u) {
-  try {
-    const x = new URL(u);
-    if (x.protocol !== 'https:') return '';
-    if (x.hostname.endsWith('.trycloudflare.com') || x.hostname.endsWith('.onrender.com') || x.hostname === 'slayders-server.onrender.com') {
-      return x.origin;
-    }
-    return '';
-  } catch { return ''; }
+  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith('.trycloudflare.com') ? x.origin : ''; }
+  catch { return ''; }
 }
-let API = cleanApi(new URLSearchParams(location.search).get('api')) || DEFAULT_API;
+let API = ON_PAGES ? cleanApi(new URLSearchParams(location.search).get('api')) : '';
 async function refreshApi() {
   if (!ON_PAGES) return false;
   try {
@@ -519,7 +512,6 @@ const tgWebApp = window.Telegram?.WebApp;
 function switchTab(tab, { silent = false } = {}) {
   if (state.activeTab === tab && !silent) return;
   state.activeTab = tab;
-  if (tab !== 'chat') showTemplatePicker(false);
 
   // Update tabs
   $tabBtns.forEach(btn => {
@@ -598,558 +590,6 @@ function showExamples(svc) {
   document.body.appendChild(box);
 }
 
-// ── Presentation Template Picker (Optional Carousel & Preview Modal) ──
-const SLIDE_TEMPLATES = [
-  {
-    "id": "auto",
-    "name": "✨ AI Avto",
-    "category": "all",
-    "badge": "Tavsiya",
-    "isAi": true,
-    "desc": "Mavzuingiz mazmuniga qarab sun'iy intellekt eng mos ranglar, shriftlar va vizual bloklarni avtomatik tanlaydi. Har qanday mavzuga 100% mos keladi.",
-    "tags": [
-      "Barcha fanlar",
-      "Avtomatik moslashuv",
-      "Optimal tanlov"
-    ]
-  },
-  {
-    "id": "business_business_growth_strategy_powerpoint_templates",
-    "name": "Business Growth Strategy",
-    "category": "Business",
-    "badge": "Biznes",
-    "img": "templates-preview/business_business_growth_strategy_powerpoint_templates.jpeg",
-    "pptx": "templates/Business/Business Growth Strategy PowerPoint Templates.pptx",
-    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Business",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "business_strategic_corporate_leadership_powerpoint_templates",
-    "name": "Strategic corporate Leadership",
-    "category": "Business",
-    "badge": "Biznes",
-    "img": "templates-preview/business_strategic_corporate_leadership_powerpoint_templates.jpeg",
-    "pptx": "templates/Business/Strategic corporate Leadership PowerPoint Templates.pptx",
-    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Business",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "business_unlocking_business_potential_powerpoint_templates",
-    "name": "Unlocking Business Potential",
-    "category": "Business",
-    "badge": "Biznes",
-    "img": "templates-preview/business_unlocking_business_potential_powerpoint_templates.jpeg",
-    "pptx": "templates/Business/Unlocking Business Potential PowerPoint Templates.pptx",
-    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Business",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "business_user_centric_innovation_powerpoint_templates",
-    "name": "User-Centric Innovation",
-    "category": "Business",
-    "badge": "Biznes",
-    "img": "templates-preview/business_user_centric_innovation_powerpoint_templates.jpeg",
-    "pptx": "templates/Business/User-Centric Innovation PowerPoint Templates.pptx",
-    "desc": "Biznes sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Business",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "education_back_to_school_journey_powerpoint_templates",
-    "name": "Back to School Journey",
-    "category": "Education",
-    "badge": "Ta'lim",
-    "img": "templates-preview/education_back_to_school_journey_powerpoint_templates.jpeg",
-    "pptx": "templates/Education/Back to School Journey PowerPoint Templates.pptx",
-    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Education",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "education_creative_learning_growth_powerpoint_templates",
-    "name": "Creative Learning Growth",
-    "category": "Education",
-    "badge": "Ta'lim",
-    "img": "templates-preview/education_creative_learning_growth_powerpoint_templates.jpeg",
-    "pptx": "templates/Education/Creative Learning Growth PowerPoint Templates.pptx",
-    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Education",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "education_creative_steam_education_powerpoint_templates",
-    "name": "Creative STEAM Education",
-    "category": "Education",
-    "badge": "Ta'lim",
-    "img": "templates-preview/education_creative_steam_education_powerpoint_templates.jpeg",
-    "pptx": "templates/Education/Creative STEAM Education PowerPoint Templates.pptx",
-    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Education",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "education_digital_innovation_learning_powerpoint_templates",
-    "name": "Digital Innovation Learning",
-    "category": "Education",
-    "badge": "Ta'lim",
-    "img": "templates-preview/education_digital_innovation_learning_powerpoint_templates.jpeg",
-    "pptx": "templates/Education/Digital Innovation Learning PowerPoint Templates.pptx",
-    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Education",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "education_inspiring_knowledge_learning_powerpoint_templates",
-    "name": "Inspiring Knowledge Learning",
-    "category": "Education",
-    "badge": "Ta'lim",
-    "img": "templates-preview/education_inspiring_knowledge_learning_powerpoint_templates.jpeg",
-    "pptx": "templates/Education/Inspiring Knowledge Learning PowerPoint Templates.pptx",
-    "desc": "Ta'lim sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Education",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "finance_economical_stock_trading_powerpoint_templates",
-    "name": "Economical Stock Trading",
-    "category": "Finance",
-    "badge": "Moliya",
-    "img": "templates-preview/finance_economical_stock_trading_powerpoint_templates.jpeg",
-    "pptx": "templates/Finance/Economical Stock Trading PowerPoint Templates.pptx",
-    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Finance",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "finance_financial_growth_rocket_powerpoint_templates",
-    "name": "Financial Growth Rocket",
-    "category": "Finance",
-    "badge": "Moliya",
-    "img": "templates-preview/finance_financial_growth_rocket_powerpoint_templates.jpeg",
-    "pptx": "templates/Finance/Financial Growth Rocket PowerPoint Templates.pptx",
-    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Finance",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "finance_financial_security_powerpoint_templates",
-    "name": "Financial Security",
-    "category": "Finance",
-    "badge": "Moliya",
-    "img": "templates-preview/finance_financial_security_powerpoint_templates.jpeg",
-    "pptx": "templates/Finance/Financial Security PowerPoint Templates.pptx",
-    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Finance",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "finance_next_gen_ai_finance_powerpoint_templates",
-    "name": "Next-Gen AI Finance",
-    "category": "Finance",
-    "badge": "Moliya",
-    "img": "templates-preview/finance_next_gen_ai_finance_powerpoint_templates.jpeg",
-    "pptx": "templates/Finance/Next-Gen AI Finance PowerPoint Templates.pptx",
-    "desc": "Moliya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Finance",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "medical_digital_healthcare_powerpoint_templates",
-    "name": "Digital Healthcare",
-    "category": "Medical",
-    "badge": "Tibbiyot",
-    "img": "templates-preview/medical_digital_healthcare_powerpoint_templates.jpeg",
-    "pptx": "templates/Medical/Digital Healthcare PowerPoint Templates.pptx",
-    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Medical",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "medical_humanity_heartbeat_powerpoint_templates",
-    "name": "Humanity Heartbeat",
-    "category": "Medical",
-    "badge": "Tibbiyot",
-    "img": "templates-preview/medical_humanity_heartbeat_powerpoint_templates.jpeg",
-    "pptx": "templates/Medical/Humanity Heartbeat PowerPoint Templates.pptx",
-    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Medical",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "medical_mental_health_powerpoint_templates",
-    "name": "Mental Health",
-    "category": "Medical",
-    "badge": "Tibbiyot",
-    "img": "templates-preview/medical_mental_health_powerpoint_templates.jpeg",
-    "pptx": "templates/Medical/Mental Health PowerPoint Templates.pptx",
-    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Medical",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "medical_modern_healthcare_solutions_powerpoint_templates",
-    "name": "Modern Healthcare Solutions",
-    "category": "Medical",
-    "badge": "Tibbiyot",
-    "img": "templates-preview/medical_modern_healthcare_solutions_powerpoint_templates.jpeg",
-    "pptx": "templates/Medical/Modern Healthcare Solutions PowerPoint Templates.pptx",
-    "desc": "Tibbiyot sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Medical",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "modern_dynamic_abstract_flow_powerpoint_templates",
-    "name": "Dynamic Abstract Flow",
-    "category": "Modern",
-    "badge": "Trend",
-    "img": "templates-preview/modern_dynamic_abstract_flow_powerpoint_templates.jpeg",
-    "pptx": "templates/Modern/Dynamic Abstract Flow PowerPoint Templates.pptx",
-    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Modern",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "modern_luxury_flow_lines_powerpoint_templates",
-    "name": "Luxury Flow Lines",
-    "category": "Modern",
-    "badge": "Trend",
-    "img": "templates-preview/modern_luxury_flow_lines_powerpoint_templates.jpeg",
-    "pptx": "templates/Modern/Luxury Flow Lines PowerPoint Templates.pptx",
-    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Modern",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "modern_mobile_control_drone_powerpoint_templates",
-    "name": "Mobile Control Drone",
-    "category": "Modern",
-    "badge": "Trend",
-    "img": "templates-preview/modern_mobile_control_drone_powerpoint_templates.jpeg",
-    "pptx": "templates/Modern/Mobile Control Drone PowerPoint Templates.pptx",
-    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Modern",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "modern_strategic_corporate_leadership_powerpoint_templates",
-    "name": "Strategic corporate Leadership",
-    "category": "Modern",
-    "badge": "Trend",
-    "img": "templates-preview/modern_strategic_corporate_leadership_powerpoint_templates.jpeg",
-    "pptx": "templates/Modern/Strategic corporate Leadership PowerPoint Templates.pptx",
-    "desc": "Trend sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Modern",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "technology_artificial_intelligence_innovation_powerpoint_templates",
-    "name": "Artificial Intelligence Innovation",
-    "category": "Technology",
-    "badge": "IT & Texnologiya",
-    "img": "templates-preview/technology_artificial_intelligence_innovation_powerpoint_templates.jpeg",
-    "pptx": "templates/Technology/Artificial Intelligence Innovation PowerPoint Templates.pptx",
-    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Technology",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "technology_big_data_massive_flow_powerpoint_templates",
-    "name": "Big Data Massive Flow",
-    "category": "Technology",
-    "badge": "IT & Texnologiya",
-    "img": "templates-preview/technology_big_data_massive_flow_powerpoint_templates.jpeg",
-    "pptx": "templates/Technology/Big Data Massive Flow PowerPoint Templates.pptx",
-    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Technology",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "technology_biometric_authentication_cybersecurity_powerpoint_templates",
-    "name": "Biometric Authentication Cybersecurity",
-    "category": "Technology",
-    "badge": "IT & Texnologiya",
-    "img": "templates-preview/technology_biometric_authentication_cybersecurity_powerpoint_templates.jpeg",
-    "pptx": "templates/Technology/Biometric Authentication Cybersecurity PowerPoint Templates.pptx",
-    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Technology",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "technology_cloud_computing_data_management_powerpoint_templates",
-    "name": "Cloud Computing Data Management",
-    "category": "Technology",
-    "badge": "IT & Texnologiya",
-    "img": "templates-preview/technology_cloud_computing_data_management_powerpoint_templates.jpeg",
-    "pptx": "templates/Technology/Cloud Computing Data Management PowerPoint Templates.pptx",
-    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Technology",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  },
-  {
-    "id": "technology_social_media_people_powerpoint_templates",
-    "name": "Social Media People",
-    "category": "Technology",
-    "badge": "IT & Texnologiya",
-    "img": "templates-preview/technology_social_media_people_powerpoint_templates.jpeg",
-    "pptx": "templates/Technology/Social Media People PowerPoint Templates.pptx",
-    "desc": "IT & Texnologiya sohasiga ixtisoslashgan rasmiy PowerPoint dizayni. Topic mazmuniga qarab eng kerakli slaydlarni oladi va ortiqcha betlarni tozalab beradi.",
-    "tags": [
-      "Technology",
-      "16:9 HD",
-      "PowerPoint",
-      "Zamonaviy"
-    ]
-  }
-];
-
-let currentTemplateCategory = 'all';
-
-function openTemplateModal(t) {
-  const $modal = document.getElementById('template-modal');
-  if (!$modal) return;
-  haptic('medium');
-
-  document.getElementById('tmpl-modal-title').textContent = t.name;
-  document.getElementById('tmpl-modal-badge').textContent = t.badge;
-  document.getElementById('tmpl-modal-desc').textContent = t.desc;
-
-  const $imgWrap = document.getElementById('tmpl-modal-img-wrap');
-  if (t.isAi) {
-    $imgWrap.innerHTML = `
-      <div class="template-modal-ai-box">
-        <span class="ai-icon">✨</span>
-        <h4 style="font-size:17px;font-weight:700;">Sun'iy intellekt avto-tanlovi</h4>
-        <p style="font-size:12px;opacity:0.85;max-width:260px;">Mavzuingiz kiritilishi bilan bot unga eng munosib dizayn uslubini avtomatik tanlab beradi.</p>
-      </div>`;
-  } else {
-    $imgWrap.innerHTML = `<img src="${t.img}" alt="${t.name} namunasi" loading="lazy">`;
-  }
-
-  const $tags = document.getElementById('tmpl-modal-tags');
-  $tags.innerHTML = (t.tags || []).map(tag => `<span class="template-modal-tag">${esc(tag)}</span>`).join('');
-
-  const $selectBtn = document.getElementById('tmpl-modal-select');
-  $selectBtn.onclick = () => {
-    state.selectedTemplate = t.id;
-    haptic('medium');
-    closeTemplateModal();
-    updateTemplateActiveUI();
-    $input?.focus();
-  };
-
-  $modal.classList.remove('hidden');
-}
-
-function closeTemplateModal() {
-  const $modal = document.getElementById('template-modal');
-  if ($modal) $modal.classList.add('hidden');
-}
-
-function updateTemplateActiveUI() {
-  const t = SLIDE_TEMPLATES.find(x => x.id === (state.selectedTemplate || 'auto')) || SLIDE_TEMPLATES[0];
-  const $badge = document.getElementById('template-active-badge');
-  if ($badge) $badge.textContent = t.name;
-
-  const $track = document.getElementById('template-scroll');
-  if ($track) {
-    $track.querySelectorAll('.template-card').forEach(c => {
-      const active = c.getAttribute('data-id') === t.id;
-      c.classList.toggle('active', active);
-      c.setAttribute('aria-checked', String(active));
-    });
-  }
-}
-
-function renderTemplateCards() {
-  const $track = document.getElementById('template-scroll');
-  if (!$track) return;
-
-  const filtered = currentTemplateCategory === 'all'
-    ? SLIDE_TEMPLATES
-    : SLIDE_TEMPLATES.filter(t => t.category === 'all' || t.category === currentTemplateCategory);
-
-  $track.innerHTML = filtered.map(t => {
-    const isActive = t.id === (state.selectedTemplate || 'auto');
-    const preview = t.isAi
-      ? `<div class="template-card-ai-preview"><span class="template-ai-icon">✨</span><span class="template-ai-sub">Avtomatik</span></div>`
-      : `<img src="${t.img}" alt="${t.name}" loading="lazy">`;
-    return `
-      <div class="template-card ${isActive ? 'active' : ''}" data-id="${t.id}" role="radio" aria-checked="${isActive}">
-        <div class="template-card-preview">
-          ${preview}
-          <span class="template-card-badge">${t.badge}</span>
-          <span class="template-card-check">✓</span>
-          <button class="template-card-eye-btn" type="button" data-view-id="${t.id}" aria-label="${t.name} namunasi">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-          </button>
-        </div>
-        <div class="template-card-info">
-          <span class="template-card-name">${t.name}</span>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  // Wire card events
-  $track.querySelectorAll('.template-card').forEach(card => {
-    const id = card.getAttribute('data-id');
-    const t = SLIDE_TEMPLATES.find(x => x.id === id);
-
-    const viewBtn = card.querySelector('.template-card-eye-btn');
-    if (viewBtn) {
-      viewBtn.addEventListener('click', e => {
-        e.stopPropagation();
-        if (t) openTemplateModal(t);
-      });
-    }
-
-    card.addEventListener('click', () => {
-      state.selectedTemplate = id;
-      haptic('light');
-      updateTemplateActiveUI();
-    });
-  });
-
-  updateTemplateActiveUI();
-}
-
-function renderTemplateCarousel() {
-  const $catTabs = document.getElementById('template-category-tabs');
-  if ($catTabs && !$catTabs.dataset.wired) {
-    $catTabs.dataset.wired = 'true';
-    $catTabs.querySelectorAll('.tmpl-cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        haptic('light');
-        $catTabs.querySelectorAll('.tmpl-cat-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentTemplateCategory = btn.dataset.cat || 'all';
-        renderTemplateCards();
-      });
-    });
-  }
-
-  if (!state.selectedTemplate) state.selectedTemplate = 'auto';
-  renderTemplateCards();
-}
-
-function showTemplatePicker(show) {
-  const $el = document.getElementById('template-carousel');
-  if ($el) {
-    if (show) {
-      $el.classList.remove('hidden');
-      renderTemplateCarousel();
-    } else {
-      $el.classList.add('hidden');
-    }
-  }
-}
-
 function buildServiceGrid() {
   $serviceGrid.innerHTML = '';
   SERVICES.forEach((svc, i) => {
@@ -1174,7 +614,6 @@ function buildServiceGrid() {
       haptic('medium');
       switchTab('chat');
       showAttachHint();
-      showTemplatePicker(svc.key === 'prezentatsiya');
       state.pendingService = svc.key; // sent with the student's first real message; nothing is sent (or charged) by the tap itself
       // Small delay so the tab animation completes
       setTimeout(() => {
@@ -1240,17 +679,6 @@ function renderPlanCard(plan, disabled = false) {
   const fields = document.createElement('div');
   fields.className = 'plan-fields';
   const json = plan.json || plan; // handle both shapes
-  if (json.kind === 'prezentatsiya') {
-    const chosenTmpl = SLIDE_TEMPLATES.find(t => t.id === (state.selectedTemplate || json.templateId || 'auto')) || SLIDE_TEMPLATES[0];
-    const tmplLbl = document.createElement('span');
-    tmplLbl.className = 'plan-field-label';
-    tmplLbl.textContent = 'Shablon:';
-    const tmplVal = document.createElement('span');
-    tmplVal.className = 'plan-field-value';
-    tmplVal.textContent = chosenTmpl.name;
-    fields.appendChild(tmplLbl);
-    fields.appendChild(tmplVal);
-  }
   for (const [key, label] of Object.entries(PLAN_FIELD_LABELS)) {
     const val = json[key] || plan[key];
     if (!val) continue;
@@ -1499,61 +927,21 @@ async function loadMe() {
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   7-DAY ROLLING HISTORY & IN-PLACE TIMELINE
+   LOAD /api/history
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
-const RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days rolling retention
+async function loadHistory() {
+  const { ok, data } = await apiFetch('/api/history');
+  if (!ok || !data) return;
 
-function getStorageKey() {
-  const devId = getDevUserId();
-  const initId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
-  const uid = devId || initId || state.me?.id || 'guest';
-  return 'slayders_history_v2_' + uid;
-}
+  const { messages, plan, jobs } = data;
+  state.messages = messages || [];
+  state.plan     = plan || null;
+  state.jobs     = jobs || [];
 
-function saveLocalHistory(messages, jobs, plan) {
-  try {
-    const key = getStorageKey();
-    const cutoff = Date.now() - RETENTION_MS;
-    // Rolling 7-day retention filter: older than 7 days gets pruned day-by-day
-    const validMsgs = (messages || []).filter(m => !m.created_at || new Date(m.created_at).getTime() >= cutoff);
-    const validJobs = (jobs || []).filter(j => !j.created_at || new Date(j.created_at).getTime() >= cutoff);
-    localStorage.setItem(key, JSON.stringify({
-      messages: validMsgs,
-      jobs: validJobs,
-      plan: plan || null,
-      savedAt: Date.now()
-    }));
-  } catch { /* storage quota or private mode */ }
-}
-
-function loadLocalHistory() {
-  try {
-    const key = getStorageKey();
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    const cutoff = Date.now() - RETENTION_MS;
-    parsed.messages = (parsed.messages || []).filter(m => !m.created_at || new Date(m.created_at).getTime() >= cutoff);
-    parsed.jobs = (parsed.jobs || []).filter(j => !j.created_at || new Date(j.created_at).getTime() >= cutoff);
-    return parsed;
-  } catch { return null; }
-}
-
-function renderTimeline(messages, jobs, plan) {
   $msgs.innerHTML = '';
 
-  // Combine messages and files into an in-place chronological timeline
-  const feed = [];
-  for (const m of (messages || [])) {
-    feed.push({ type: 'message', data: m, time: new Date(m.created_at || 0).getTime() });
-  }
-  for (const j of (jobs || [])) {
-    feed.push({ type: 'job', data: j, time: new Date(j.created_at || 0).getTime() });
-  }
-  feed.sort((a, b) => a.time - b.time);
-
-  if (feed.length === 0) {
+  if (!messages || messages.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.innerHTML =
@@ -1566,17 +954,8 @@ function renderTimeline(messages, jobs, plan) {
     empty.querySelectorAll('.chip').forEach(bindChip);
     $msgs.appendChild(empty);
   } else {
-    for (const item of feed) {
-      if (item.type === 'message') {
-        const msg = item.data;
-        $msgs.appendChild(renderBubble(msg.role, msg.text, msg.created_at, msg.attachments));
-      } else if (item.type === 'job') {
-        const job = item.data;
-        $msgs.appendChild(renderJobCard(job));
-        if (job.status === 'queued' || job.status === 'running') {
-          startPollingJob(job.id);
-        }
-      }
+    for (const msg of messages) {
+      $msgs.appendChild(renderBubble(msg.role, msg.text, msg.created_at, msg.attachments));
     }
     showChips();
   }
@@ -1586,32 +965,14 @@ function renderTimeline(messages, jobs, plan) {
     state.plan = plan;
   }
 
-  scrollToBottom(false);
-}
-
-async function loadHistory() {
-  // 1. Immediately show cached history so it's always there when returning
-  const cached = loadLocalHistory();
-  if (cached && ((cached.messages && cached.messages.length) || (cached.jobs && cached.jobs.length))) {
-    state.messages = cached.messages || [];
-    state.jobs     = cached.jobs || [];
-    state.plan     = cached.plan || null;
-    renderTimeline(state.messages, state.jobs, state.plan);
-    renderFilesList();
+  for (const job of jobs) {
+    $msgs.appendChild(renderJobCard(job));
+    if (job.status === 'queued' || job.status === 'running') {
+      startPollingJob(job.id);
+    }
   }
 
-  // 2. Fetch fresh 7-day history from server
-  const { ok, data } = await apiFetch('/api/history');
-  if (!ok || !data) return;
-
-  const { messages, plan, jobs } = data;
-  state.messages = messages || [];
-  state.plan     = plan || null;
-  state.jobs     = jobs || [];
-
-  saveLocalHistory(state.messages, state.jobs, state.plan);
-  renderTimeline(state.messages, state.jobs, state.plan);
-  renderFilesList();
+  scrollToBottom(false);
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1708,8 +1069,7 @@ async function sendMessage(text, atts = []) {
 
   // Optimistic user bubble
   $msgs.querySelector('.empty-state')?.remove();
-  const userTime = new Date().toISOString();
-  const userBubble = renderBubble('user', text, userTime, atts);
+  const userBubble = renderBubble('user', text, new Date().toISOString(), atts);
   $msgs.appendChild(userBubble);
   scrollToBottom();
   showTyping();
@@ -1735,18 +1095,14 @@ async function sendMessage(text, atts = []) {
       updateQuota(data.freeLeft, state.me?.freeLimit, data.balance, state.me?.price);
       if (data.me) state.me = { ...state.me, ...data.me };
 
-      state.messages.push({ role: 'user', text, created_at: userTime, attachments: atts });
       if (data.reply) {
-        const replyTime = new Date().toISOString();
-        state.messages.push({ role: 'assistant', text: data.reply, created_at: replyTime });
-        $msgs.appendChild(renderBubble('assistant', data.reply, replyTime));
+        $msgs.appendChild(renderBubble('assistant', data.reply, new Date().toISOString()));
       }
       if (data.plan) {
         state.plan = data.plan;
         document.querySelectorAll('.plan-card').forEach(el => el.remove());
         $msgs.appendChild(renderPlanCard(data.plan, false));
       }
-      saveLocalHistory(state.messages, state.jobs, state.plan);
       scrollToBottom();
       showChips();
     }
@@ -1772,7 +1128,7 @@ async function startPlan(planId, cardEl, tier = 'ordinary', size) {
 
   const { ok, data, status } = await apiFetch(`/api/plan/${planId}/start`, {
     method: 'POST',
-    body: JSON.stringify({ tier, size, templateId: state.selectedTemplate || undefined }),
+    body: JSON.stringify({ tier, size }),
   });
 
   if (ok && data?.busy) {
@@ -1810,7 +1166,6 @@ async function startPlan(planId, cardEl, tier = 'ordinary', size) {
   }
   const job = data.job;
   state.jobs.push(job);
-  saveLocalHistory(state.messages, state.jobs, state.plan);
   const jobCard = renderJobCard(job);
   cardEl?.replaceWith(jobCard);
   showBanner('Fayl tayyorlanmoqda! Biroz kuting…', 'info', 4000);
@@ -1833,14 +1188,12 @@ function startPollingJob(jobId) {
     const idx = state.jobs.findIndex(j => j.id === jobId);
     if (idx !== -1) state.jobs[idx] = { ...state.jobs[idx], ...data };
     else state.jobs.push(data);
-    saveLocalHistory(state.messages, state.jobs, state.plan);
 
     updateJobCard({ ...data, download: data.download || null });
 
     if (data.status === 'done') {
       clearInterval(handle);
       delete state.runningJobs[jobId];
-      saveLocalHistory(state.messages, state.jobs, state.plan);
       hapticNotif('success');
       showBanner('Fayl tayyor! Yuklab olishingiz mumkin.', 'info', 6000);
       apiFetch('/api/me').then(res => { if (res.ok && res.data) state.me = res.data; });
